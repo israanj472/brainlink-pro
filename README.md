@@ -19,6 +19,10 @@ Le projet réunit quatre briques :
 > Toutes les valeurs affichées dans le dashboard proviennent des fichiers réels du
 > dataset et des résultats d'évaluation réellement produits. Aucune donnée n'est simulée.
 
+> **Site en ligne :** <https://brainlink-pro.onrender.com> — hébergé gratuitement
+> sur Render, source publique sur
+> <https://github.com/israanj472/brainlink-pro>.
+
 ---
 
 ## 1. Résultats réels (validation LOSO)
@@ -82,8 +86,11 @@ Projet_Etudiant_Classification_EEG_Methode_Simple/
 ├── results/                      # Métriques et figures réelles
 ├── data/                         # Dataset embarqué pour le déploiement en ligne
 ├── deploy/                       # Publication et déploiement
-│   ├── publier_source.py         # Publie le code sur Hugging Face (source Git)
+│   ├── publier_github.py         # Crée le dépôt GitHub et pousse le projet
+│   ├── connexion_github.py       # Connexion GitHub par code à usage unique
+│   ├── publier_source.py         # Miroir Hugging Face (facultatif)
 │   ├── deploy_render.py          # Création du service via l'API Render (option)
+│   ├── .github_token             # Jeton local (non publié, à révoquer)
 │   └── .hf_token                 # Jeton local (non publié)
 ├── Dockerfile                    # Image Linux du site (Gunicorn, port $PORT)
 ├── render.yaml                   # Configuration Render (plan Free, Docker)
@@ -369,52 +376,51 @@ fonctionne sans connexion Internet.
 
 ## 11. Mettre le site en ligne (lien durable)
 
-Le site est hébergé gratuitement sur **Render** (service web Docker, sans carte
-bancaire), avec une URL stable du type :
+Le site est en ligne :
 
 ```
 https://brainlink-pro.onrender.com
 ```
 
-Le code source public est publié sur un dépôt **dataset Hugging Face** (gratuit),
-que Render clone pour construire l'image. Hugging Face Spaces Docker n'est plus
-gratuit depuis 2026 (abonnement PRO requis), d'où ce choix.
+Il est hébergé gratuitement sur **Render** (service web Docker, sans carte
+bancaire, 750 h/mois) et déployé depuis le dépôt GitHub public :
 
-### Étapes
+```
+https://github.com/israanj472/brainlink-pro
+```
 
-1. Créer un compte gratuit sur <https://render.com> (e-mail suffisant, aucune
-   carte bancaire).
-2. Créer un jeton **Write** sur <https://huggingface.co/settings/tokens>.
-3. Publier le code source :
+Hugging Face Spaces Docker n'est plus gratuit depuis 2026 (abonnement PRO requis)
+et Render refuse une URL Hugging Face comme source (« Invalid repository URL ») :
+c'est pourquoi la source de déploiement est GitHub.
+
+### Comment le site a été déployé
+
+1. Créer un compte gratuit sur <https://render.com> (e-mail suffisant).
+2. Créer un jeton GitHub **classic** avec le seul droit `public_repo`
+   (<https://github.com/settings/tokens>).
+3. Publier le projet (crée le dépôt public et envoie les 281 fichiers) :
    ```powershell
-   python deploy/publier_source.py --token hf_xxxxxxxxxxxxxxxxx
+   set GITHUB_TOKEN=ghp_xxxxxxxxxxxxxxxxx
+   python deploy/publier_github.py
    ```
-   ou, sans écrire le jeton dans la commande :
-   ```powershell
-   set HF_TOKEN=hf_xxxxxxxxxxxxxxxxx
-   python deploy/publier_source.py
+4. Ouvrir le lien Blueprint, saisir le nom demandé puis cliquer sur **Deploy** :
    ```
-4. Ouvrir le lien Render affiché par le script, se connecter, vérifier :
-   - **Name** : `brainlink-pro`
-   - **Region** : `Frankfurt`
-   - **Runtime** : `Docker`
-   - **Plan** : `Free`
-   - **Health Check Path** : `/healthz`
-   puis cliquer sur **Deploy**.
+   https://render.com/deploy?repo=https://github.com/israanj472/brainlink-pro
+   ```
+   Le fichier `render.yaml` applique automatiquement : Docker, plan Free,
+   Frankfurt, health check `/healthz`, variable `BRAINLINK_REMOTE=1`.
 
-Alternative sans passer par le formulaire : créer une clé API Render
-(<https://dashboard.render.com/u/settings#api-keys>) puis lancer
-`python deploy/deploy_render.py` (clé dans `RENDER_API_KEY` ou
-`deploy/.render_key`). Le script crée le service, attend le build et affiche
-l'URL.
+Création manuelle équivalente : **New → Web Service → Public Git Repository**,
+coller l'URL GitHub, puis Name `brainlink-pro`, Region `Frankfurt`, Branch `main`,
+Runtime `Docker`, Plan `Free`, Health Check `/healthz`, variable
+`BRAINLINK_REMOTE=1`.
 
-Le fichier `render.yaml` décrit déjà toute la configuration ; le script affiche
-aussi un lien direct `https://render.com/deploy?repo=...`.
+Une fois le site en ligne, **révoquer le jeton GitHub**
+(Settings → Developer settings → Personal access tokens → Tokens (classic) →
+Delete) et supprimer `deploy/.github_token`.
 
-Si le bouton « Deploy to Render » refuse l'URL Hugging Face, créer le service à
-la main : **New → Web Service → Public Git Repository**, coller
-`https://huggingface.co/datasets/najlaoui/brainlink-pro`, puis reprendre les
-réglages ci-dessus (Docker, Free, Frankfurt, `/healthz`).
+Le dépôt Hugging Face `najlaoui/brainlink-pro` reste un miroir facultatif des
+données et du code, mais il n'est plus la source du déploiement.
 
 ### Validation locale de l'image
 
@@ -426,6 +432,16 @@ L'image a été construite et testée sur cette machine avant le déploiement :
   (RandomForest 0,690 ; XGBoost 0,681 ; SVM RBF 0,670 ; …) ;
 - la mémoire du conteneur reste autour de **174 Mo**, sous la limite de 512 Mo
   du plan gratuit.
+
+### Validation en ligne (depuis Internet)
+
+- `https://brainlink-pro.onrender.com/healthz` répond `ok` ;
+- les 10 pages répondent en HTTP 200 ;
+- `P01 / Repos calme` → RandomForest (BA 0,690), `P42 / Concentration` →
+  XGBoost (BA 0,681) ;
+- bandes et spectrogramme Log-STFT se calculent côté serveur ;
+- la page « Casque en direct » affiche le bandeau « Bluetooth indisponible en
+  ligne » et l'API refuse la connexion BLE avec une explication.
 
 ### Particularités du site en ligne
 
@@ -443,7 +459,8 @@ L'image a été construite et testée sur cette machine avant le déploiement :
   explicitement tout modèle illisible au lieu de le remplacer silencieusement.
 
 Fichiers concernés : `Dockerfile`, `.dockerignore`, `requirements-deploy.txt`,
-`render.yaml`, `deploy/publier_source.py`, `deploy/deploy_render.py`.
+`render.yaml`, `deploy/publier_github.py`, `deploy/connexion_github.py`,
+`deploy/deploy_render.py`.
 
 ---
 
