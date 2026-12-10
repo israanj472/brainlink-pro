@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% set is_attention = active == 'attention' %}
+{% set metric = 'attention' if is_attention else 'meditation' %}
+{% set metric_label = 'Attention' if is_attention else 'Méditation' %}
+{% set other_label = 'Méditation' if is_attention else 'Attention' %}
+{% set page_label = "l'attention" if is_attention else 'la méditation' %}
+
+{% block title %}Analyse de {{ page_label }}{% endblock %}
+{% block page_title %}Analyse de {{ page_label }}{% endblock %}
+{% block page_subtitle %}Évolution du score {{ metric_label|lower }} délivré par le casque BrainLink Pro{% endblock %}
+
+{% block topbar_actions %}
+<a class="btn small ghost" href="{{ '/meditation' if is_attention else '/attention' }}">
+  {{ icon("meditation" if is_attention else "attention", 15) }} Voir {{ other_label|lower }}
+</a>
+{% endblock %}
+
+{% block content %}
+<article class="card tight reveal">
+  <div class="toolbar">
+    <div class="field">
+      <label for="selParticipant">Participant</label>
+      <select id="selParticipant" class="select">
+        {% for p in participants %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="selClasse">Classe enregistrée</label>
+      <select id="selClasse" class="select">
+        <option value="Repos_calme">Repos calme</option>
+        <option value="Concentration">Concentration</option>
+      </select>
+    </div>
+    <span class="loading" id="loadState"></span>
+    <span class="badge muted nowrap" id="srcBadge">Indicateurs réels</span>
+  </div>
+</article>
+
+<section class="grid cols-4 section">
+  <article class="kpi"><div class="kpi-label">Score moyen</div><div class="kpi-value" id="kpiMean">—</div><div class="kpi-foot" id="footMean">Sur l'essai sélectionné</div></article>
+  <article class="kpi"><div class="kpi-label">Score maximum</div><div class="kpi-value" id="kpiMax">—</div><div class="kpi-foot">Pic enregistré</div></article>
+  <article class="kpi"><div class="kpi-label">Score minimum</div><div class="kpi-value" id="kpiMin">—</div><div class="kpi-foot">Valeur la plus basse</div></article>
+  <article class="kpi"><div class="kpi-label">Points de mesure</div><div class="kpi-value" id="kpiN">—</div><div class="kpi-foot">Échantillons de l'indicateur</div></article>
+</section>
+
+<section class="grid main-2 section">
+  <article class="card reveal">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Chronologie</span>
+        <h2>Évolution du score {{ metric_label|lower }}</h2>
+        <p>Une courbe par essai enregistré, dans l'ordre chronologique.</p>
+      </div>
+    </div>
+    <div id="chartTimeline" class="chart xl"></div>
+  </article>
+
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Comparaison</span>
+        <h2>Repos calme vs Concentration</h2>
+        <p>Score moyen {{ metric_label|lower }} du participant sélectionné.</p>
+      </div>
+    </div>
+    <div id="chartCompare" class="chart sm"></div>
+    <div class="alert info mt-2" id="insight">Analyse en cours…</div>
+  </article>
+</section>
+
+<section class="card flush section reveal">
+  <div class="card-head" style="padding:18px 22px 0;">
+    <div>
+      <span class="eyebrow">Synthèse</span>
+      <h2>Statistiques par essai</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data" id="tableStats">
+      <thead><tr><th>Essai</th><th class="num">Points</th><th class="num">Moyenne</th><th class="num">Maximum</th><th class="num">Minimum</th></tr></thead>
+      <tbody><tr><td colspan="5" class="muted">Chargement…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const METRIC = {
+  key: "{{ metric }}",
+  label: "{{ metric_label }}",
+  isAttention: {{ 'true' if is_attention else 'false' }},
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  const selP = el("selParticipant"), selC = el("selClasse");
+
+  async function indicators(pid, cls) {
+    const r = await api("/api/indicators?" + new URLSearchParams({ participant: pid, classe: cls }));
+    return r;
+  }
+
+  async function load() {
+    setLoading("loadState", true);
+    try {
+      const pid = selP.value;
+      const [main, other, gs] = await Promise.all([
+        indicators(pid, selC.value),
+        indicators(pid, selC.value === "Repos_calme" ? "Concentration" : "Repos_calme"),
+        api("/api/global-stats"),
+      ]);
+      if (!main.ok) throw new Error(main.error || "Indicateurs indisponibles");
+
+      const values = main[METRIC.key] || [];
+      const grouped = {};
+      values.forEach((d, i) => {
+        const k = d.essai == null ? "global" : d.essai;
+        (grouped[k] = grouped[k] || []).push({ i, v: d.v });
+      });
+
+      const palette = ["#72d6a0", "#0a9a64", "#9ce9bf", "#2a5a43"];
+      const traces = Object.entries(grouped).map(([k, arr], idx) => ({
+        type: "scatter",
+        mode: "lines+markers",
+        name: "Essai " + k,
+        x: arr.map((d, j) => j + 1),
+        y: arr.map(d => d.v),
+        line: { color: palette[idx % palette.length], width: 2, shape: "spline", smoothing: 0.5 },
+        marker: { size: 4, color: palette[idx % palette.length] },
+        hovertemplate: "Point %{x}<br>{{ metric_label }} : %{y:.1f}<extra>Essai " + k + "</extra>",
+      }));
+      Plotly.newPlot("chartTimeline", traces, baseLayout({
+        margin: { l: 52, r: 18, t: 12, b: 42 },
+        yaxis: { range: [0, 105], title: { text: "Score (0–100)", font: { size: 11 } }, gridcolor: "rgba(18,61,43,.55)", color: "#899b90" },
+        xaxis: { title: { text: "Point de mesure", font: { size: 11 } }, gridcolor: "rgba(18,61,43,.55)", color: "#899b90" },
+      }), EEG.plotlyConfig);
+
+      const flat = values.map(d => d.v);
+      const mean = flat.length ? flat.reduce((a, b) => a + b, 0) / flat.length : null;
+      el("kpiMean").textContent = mean == null ? "—" : mean.toFixed(1);
+      el("kpiMax").textContent = flat.length ? Math.max(...flat).toFixed(1) : "—";
+      el("kpiMin").textContent = flat.length ? Math.min(...flat).toFixed(1) : "—";
+      el("kpiN").textContent = flat.length;
+      el("footMean").textContent = `${selC.value.replace("_", " ")} · ${pid}`;
+
+      // Table par essai
+      const rows = Object.entries(grouped).sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([k, arr]) => {
+        const vs = arr.map(d => d.v);
+        const m = vs.reduce((a, b) => a + b, 0) / vs.length;
+        return `<tr><td><strong>Essai ${k}</strong></td><td class="num">${vs.length}</td><td class="num">${m.toFixed(1)}</td><td class="num">${Math.max(...vs).toFixed(1)}</td><td class="num">${Math.min(...vs).toFixed(1)}</td></tr>`;
+      });
+      el("tableStats").querySelector("tbody").innerHTML = rows.join("") || `<tr><td colspan="5" class="muted">Aucune donnée</td></tr>`;
+
+      // Comparaison des classes
+      const keyMean = (obj) => {
+        const arr = (obj && obj[METRIC.key]) || [];
+        return arr.length ? arr.reduce((a, b) => a + (b.v || 0), 0) / arr.length : null;
+      };
+      const vOther = keyMean(other);
+      const rep = selC.value === "Repos_calme" ? mean : vOther;
+      const con = selC.value === "Concentration" ? mean : vOther;
+
+      Plotly.newPlot("chartCompare", [{
+        type: "bar",
+        x: ["Repos calme", "Concentration"],
+        y: [rep, con],
+        marker: { color: ["rgba(114,214,160,.85)", "rgba(8,122,80,.95)"], line: { color: "rgba(114,214,160,.3)", width: 1 } },
+        text: [rep, con].map(v => v == null ? "—" : v.toFixed(1)),
+        textposition: "outside",
+        textfont: { color: "#e8f0eb", size: 13 },
+        hovertemplate: "%{x} : %{y:.2f}<extra></extra>",
+      }], baseLayout({
+        margin: { l: 42, r: 18, t: 18, b: 36 },
+        yaxis: { range: [0, 108], gridcolor: "rgba(18,61,43,.55)", color: "#899b90" },
+        xaxis: { gridcolor: "rgba(0,0,0,0)", color: "#b6c6bc" },
+        showlegend: false,
+      }), EEG.plotlyConfig);
+
+      const cls = gs.classes || {};
+      const gRep = cls.Repos_calme ? cls.Repos_calme[METRIC.key] : null;
+      const gCon = cls.Concentration ? cls.Concentration[METRIC.key] : null;
+      const diff = rep != null && con != null ? con - rep : null;
+      const direction = diff == null ? "" : diff >= 0 ? "plus élevé" : "plus faible";
+      el("insight").innerHTML = `
+        <strong>${pid}</strong> — score ${METRIC.label.toLowerCase()} moyen :
+        <strong>${rep == null ? "—" : rep.toFixed(1)}</strong> au repos,
+        <strong>${con == null ? "—" : con.toFixed(1)}</strong> en concentration
+        ${diff == null ? "" : `(écart de <strong>${diff.toFixed(1)}</strong> points, ${direction} en concentration)`}.
+        <br><span class="muted">Moyennes globales du dataset : repos ${gRep == null ? "—" : gRep.toFixed(1)} · concentration ${gCon == null ? "—" : gCon.toFixed(1)}.</span>`;
+    } catch (e) {
+      console.error(e);
+      toast(e.message, "warn");
+    } finally {
+      setLoading("loadState", false);
+    }
+  }
+
+  [selP, selC].forEach(s => s.addEventListener("change", load));
+  load();
+});
+</script>
+{% endblock %}

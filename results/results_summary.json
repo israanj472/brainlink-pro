@@ -1,0 +1,174 @@
+{
+  "SVM_RBF": {
+    "balanced_accuracy": 0.6702508960573477,
+    "accuracy": 0.6702508960573477,
+    "precision_macro": 0.674198509404945,
+    "recall_macro": 0.6702508960573477,
+    "sensitivity": 0.7455197132616488,
+    "specificity": 0.5949820788530465,
+    "f1_macro": 0.6683720930232558,
+    "mcc": 0.3444267836161769,
+    "confusion_matrix": [
+      [
+        166,
+        113
+      ],
+      [
+        71,
+        208
+      ]
+    ],
+    "n_subjects": 93,
+    "mean_subject_balanced_accuracy": 0.6702508960573477,
+    "std_subject_balanced_accuracy": 0.22264095131869954,
+    "time_seconds": 6.896238327026367
+  },
+  "RandomForest": {
+    "balanced_accuracy": 0.6899641577060932,
+    "accuracy": 0.6899641577060932,
+    "precision_macro": 0.691046511627907,
+    "recall_macro": 0.6899641577060932,
+    "sensitivity": 0.7275985663082437,
+    "specificity": 0.6523297491039427,
+    "f1_macro": 0.6895244160129679,
+    "mcc": 0.38100913198548236,
+    "confusion_matrix": [
+      [
+        182,
+        97
+      ],
+      [
+        76,
+        203
+      ]
+    ],
+    "n_subjects": 93,
+    "mean_subject_balanced_accuracy": 0.6899641577060932,
+    "std_subject_balanced_accuracy": 0.22212103141811032,
+    "time_seconds": 157.26956868171692
+  },
+  "KNN": {
+    "balanced_accuracy": 0.6630824372759856,
+    "accuracy": 0.6630824372759857,
+    "precision_macro": 0.6839649300775306,
+    "recall_macro": 0.6630824372759856,
+    "sensitivity": 0.8315412186379928,
+    "specificity": 0.4946236559139785,
+    "f1_macro": 0.653242013962344,
+    "mcc": 0.34641852820165364,
+    "confusion_matrix": [
+      [
+        138,
+        141
+      ],
+      [
+        47,
+        232
+      ]
+    ],
+    "n_subjects": 93,
+    "mean_subject_balanced_accuracy": 0.6630824372759856,
+    "std_subject_balanced_accuracy": 0.18928667994997697,
+    "time_seconds": 5.0423219203948975
+  },
+  "LogisticRegression": {
+    "balanced_accuracy": 0.6666666666666666,
+    "accuracy": 0.6666666666666666,
+    "precision_macro": 0.6688883970996002,
+    "recall_macro": 0.6666666666666666,
+    "sensitivity": 0.7240143369175627,
+    "specificity": 0.6093189964157706,
+    "f1_macro": 0.665566797705742,
+    "mcc": 0.33554770857966965,
+    "confusion_matrix": [
+      [
+        170,
+        109
+      ],
+      [
+        77,
+        202
+      ]
+    ],
+    "n_subjects": 93,
+    "mean_subject_balanced_accuracy": 0.6666666666666666,
+    "std_subject_balanced_accuracy": 0.20448963190818512,
+    "time_seconds": 9.117862701416016
+  },
+  "MLP": {
+    "balanced_accuracy": 0.6469534050179211,
+    "accuracy": 0.6469534050179212,
+    "precision_macro": 0.6469552929085303,
+    "recall_macro": 0.6469534050179211,
+    "sensitivity": 0.6487455197132617,
+    "specificity": 0.6451612903225806,
+    "f1_macro": 0.6469522711433279,
+    "mcc": 0.29390869792038815,
+    "confusion_matrix": [
+      [
+        180,
+        99
+      ],
+      [
+        98,
+        181
+      ]
+    ],
+    "n_subjects": 93,
+    "mean_subject_balanced_accuracy": 0.6469534050179212,
+    "std_subject_balanced_accuracy": 0.19983485171593415,
+    "time_seconds": 350.71933603286743
+  },
+  "XGBoost": {
+    "balanced_accuracy": 0.6810035842293907,
+    "accuracy": 0.6810035842293907,
+    "precision_macro": 0.6817601300359921,
+    "recall_macro": 0.6810035842293907,
+    "sensitivity": 0.7132616487455197,
+    "specificity": 0.6487455197132617,
+    "f1_macro": 0.6806712962962963,
+    "mcc": 0.36276292537421573,
+    "confusion_matrix": [
+      [
+        181,
+        98
+      ],
+      [
+        80,
+        199
+      ]
+    ],
+    "n_subjects": 93,
+    "mean_subject_balanced_accuracy": 0.6810035842293907,
+    "std_subject_balanced_accuracy": 0.1965288898029427,
+    "time_seconds": 156.27585911750793
+  },
+  "SVM_MI_top20": {
+    "balanced_accuracy": 0.6559139784946237,
+    "accuracy": 0.6559139784946236,
+    "precision_macro": 0.6565656565656566,
+    "recall_macro": 0.6559139784946237,
+    "sensitivity": 0.6881720430107527,
+    "specificity": 0.6236559139784946,
+    "f1_macro": 0.6555555555555556,
+    "mcc": 0.31247895552036403,
+    "confusion_matrix": [
+      [
+        174,
+        105
+      ],
+      [
+        87,
+        192
+      ]
+    ],
+    "n_subjects": 93,
+    "mean_subject_balanced_accuracy": 0.6559139784946237,
+    "std_subject_balanced_accuracy": 0.20711140090600239,
+    "time_seconds": 65.69265699386597
+  },
+  "best_model": "RandomForest",
+  "n_samples": 558,
+  "n_features": 62,
+  "n_subjects": 93
+}

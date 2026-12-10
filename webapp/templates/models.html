@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, badge %}
+{% block title %}Modèles d'IA{% endblock %}
+{% block page_title %}Modèles d'intelligence artificielle{% endblock %}
+{% block page_subtitle %}Architecture, objectifs, données d'entrée et performances réelles{% endblock %}
+
+{% block topbar_actions %}
+<a class="btn small ghost" href="/resultats">{{ icon("results", 15) }} Résultats détaillés</a>
+{% endblock %}
+
+{% block content %}
+<section class="hero reveal">
+  <span class="halo"></span>
+  <span class="eyebrow">Apprentissage automatique supervisé</span>
+  <h2>7 modèles entraînés sur données réelles, 2 architectures profondes documentées.</h2>
+  <p>
+    Tous les modèles tabulaires partagent le même protocole : 62 caractéristiques EEG,
+    normalisation ajustée sur l'entraînement, validation Leave-One-Subject-Out.
+    Aucune métrique affichée n'est simulée : elles proviennent de
+    <code class="inline">results/results_summary.json</code>.
+  </p>
+  <div class="flex wrap mt-2">
+    {{ badge("7 modèles entraînés") }}
+    {{ badge("2 CNN implémentés, non entraînés", "amber") }}
+    {{ badge("62 caractéristiques") }}
+    {{ badge("93 sujets · 558 essais") }}
+  </div>
+</section>
+
+<section class="grid cols-3 section">
+  <article class="card reveal">
+    <span class="eyebrow">Étape 1</span>
+    <h3 style="margin:0 0 6px;">Entrée</h3>
+    <p class="muted" style="margin:0;font-size:12.5px;">
+      Chaque essai produit un vecteur de <strong>62 valeurs</strong> : moyenne, écart-type,
+      minimum, maximum et énergie des 8 bandes, puissances relatives, 6 ratios spectraux
+      et statistiques Attention / Méditation.
+    </p>
+  </article>
+  <article class="card reveal delay-1">
+    <span class="eyebrow">Étape 2</span>
+    <h3 style="margin:0 0 6px;">Validation</h3>
+    <p class="muted" style="margin:0;font-size:12.5px;">
+      <strong>Leave-One-Subject-Out</strong> : à chaque pli, un participant complet est mis de côté.
+      Le scaler et la sélection de variables sont ajustés uniquement sur les sujets d'entraînement.
+    </p>
+  </article>
+  <article class="card reveal delay-2">
+    <span class="eyebrow">Étape 3</span>
+    <h3 style="margin:0 0 6px;">Sortie</h3>
+    <p class="muted" style="margin:0;font-size:12.5px;">
+      Classe binaire <strong>Repos calme / Concentration</strong> et probabilités par essai.
+      La prédiction finale du fichier est le vote majoritaire des 3 essais.
+    </p>
+  </article>
+</section>
+
+<section class="section-title">
+  <h2>Modèles réellement entraînés</h2>
+  <span>Classés par balanced accuracy LOSO</span>
+</section>
+
+<section class="grid cols-3">
+  {% for m in models if m.trained %}
+  <article class="card model-card reveal {{ 'delay-' ~ (loop.index0 % 6 + 1) }}">
+    <div class="model-top">
+      <div class="model-ico">{{ icon("models", 20) }}</div>
+      <div style="min-width:0;">
+        <div class="model-name">{{ m.label }}</div>
+        <div class="model-family">{{ m.family }}</div>
+      </div>
+      <div class="spacer" style="margin-left:auto;">
+        <span class="badge mint"><span class="dot-sm"></span>Entraîné</span>
+      </div>
+    </div>
+
+    <div class="metric-row">
+      <div class="metric"><b class="{{ 'trend-up' if loop.first }}">{{ "%.3f"|format(m.metrics.get("balanced_accuracy") or 0) }}</b><span>Balanced acc.</span></div>
+      <div class="metric"><b>{{ "%.3f"|format(m.metrics.get("f1_macro") or 0) }}</b><span>F1 macro</span></div>
+      <div class="metric"><b>{{ "%.3f"|format(m.metrics.get("mcc") or 0) }}</b><span>MCC</span></div>
+    </div>
+
+    <dl class="kv">
+      <dt>Algorithme</dt><dd>{{ m.algorithm }}</dd>
+      <dt>Hyperparamètres</dt><dd class="mono" style="font-size:11.2px;">{{ m.hyperparams }}</dd>
+      <dt>Objectif</dt><dd>{{ m.objective }}</dd>
+      <dt>Entrée</dt><dd>{{ m.input }}</dd>
+      <dt>Sortie</dt><dd>{{ m.output }}</dd>
+      <dt>Code source</dt><dd><code class="inline">{{ m.code }}</code></dd>
+      <dt>Fichier modèle</dt><dd class="mono" style="font-size:11.2px;">{{ m.model_file or "—" }}</dd>
+    </dl>
+
+    <div class="flex between" style="margin-top:auto;">
+      <span class="muted" style="font-size:11px;">
+        Sens. {{ "%.3f"|format(m.metrics.get("sensitivity") or 0) }} · Spéc. {{ "%.3f"|format(m.metrics.get("specificity") or 0) }}
+      </span>
+      <a class="btn small ghost" href="/resultats?model={{ m.key }}">{{ icon("play", 13) }} Tester</a>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+
+<section class="section-title">
+  <h2>Extensions deep learning</h2>
+  <span>Code fourni — entraînement non réalisé sur cette machine</span>
+</section>
+
+<section class="grid cols-2">
+  {% for m in models if not m.trained %}
+  <article class="card model-card reveal">
+    <div class="model-top">
+      <div class="model-ico" style="background:rgba(199,158,74,.12);border-color:rgba(199,158,74,.25);color:#f3d9a4;">{{ icon("spark", 20) }}</div>
+      <div style="min-width:0;">
+        <div class="model-name">{{ m.label }}</div>
+        <div class="model-family">{{ m.family }}</div>
+      </div>
+      <div class="spacer" style="margin-left:auto;">
+        <span class="badge amber"><span class="dot-sm"></span>Non entraîné</span>
+      </div>
+    </div>
+    <dl class="kv">
+      <dt>Algorithme</dt><dd>{{ m.algorithm }}</dd>
+      <dt>Hyperparamètres</dt><dd class="mono" style="font-size:11.2px;">{{ m.hyperparams }}</dd>
+      <dt>Objectif</dt><dd>{{ m.objective }}</dd>
+      <dt>Entrée</dt><dd>{{ m.input }}</dd>
+      <dt>Sortie</dt><dd>{{ m.output }}</dd>
+      <dt>Code source</dt><dd><code class="inline">{{ m.code }}</code></dd>
+    </dl>
+    <div class="alert">
+      {{ m.note }} Les performances ne sont donc pas affichées : elles n'existent pas encore.
+    </div>
+  </article>
+  {% endfor %}
+</section>
+
+<section class="card section reveal">
+  <div class="card-head">
+    <div>
+      <span class="eyebrow">Traçabilité</span>
+      <h2>Comment les métriques sont produites</h2>
+      <p>Commande reproductible et fichiers sources.</p>
+    </div>
+  </div>
+  <div class="grid cols-2">
+    <div>
+      <p class="muted" style="font-size:12.5px;margin-top:0;">
+        L'évaluation complète est relancée avec la commande suivante. Elle régénère
+        <code class="inline">results/results_summary.json</code>, le rapport texte et les figures.
+      </p>
+      <pre class="codeblock">python -m src.train --data "C:\Users\USER\Downloads\Dataset_BrainLinkPro (1)\Dataset_BrainLinkPro" --out results</pre>
+      <p class="muted" style="font-size:12.5px;">
+        Les modèles finaux déployés sont sauvegardés dans <code class="inline">models/</code> par :
+      </p>
+      <pre class="codeblock">python -m src.save_all_models</pre>
+    </div>
+    <div>
+      <dl class="kv">
+        <dt>Chargement</dt><dd><code class="inline">src/data_loader.py</code></dd>
+        <dt>Prétraitement</dt><dd><code class="inline">src/preprocess.py</code></dd>
+        <dt>Modèles</dt><dd><code class="inline">eeg_models/</code> (un fichier par modèle)</dd>
+        <dt>Évaluation LOSO</dt><dd><code class="inline">src/classic_models.py</code> · <code class="inline">eeg_models/common.py</code></dd>
+        <dt>Log-STFT</dt><dd><code class="inline">src/stft_features.py</code></dd>
+        <dt>Interface web</dt><dd><code class="inline">webapp/</code> (Flask + Plotly)</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, badge %}
+{% block title %}À propos{% endblock %}
+{% block page_title %}À propos du projet{% endblock %}
+{% block page_subtitle %}Objectifs scientifiques, méthode et technologies{% endblock %}
+
+{% block content %}
+<section class="hero reveal">
+  <span class="halo"></span>
+  <span class="eyebrow">Projet universitaire · BrainLink Pro</span>
+  <h2>Classifier deux états mentaux à partir de signaux EEG réels.</h2>
+  <p>
+    Le projet distingue un <strong>état de repos calme</strong> d'un état de
+    <strong>concentration</strong> à partir d'enregistrements du casque BrainLink Pro.
+    Il combine acquisition MATLAB, traitement du signal Python, apprentissage automatique
+    et restitution dans une interface web.
+  </p>
+  <div class="flex wrap mt-2">
+    {{ badge("93 participants") }}
+    {{ badge("558 essais") }}
+    {{ badge("512 Hz") }}
+    {{ badge("Validation LOSO") }}
+  </div>
+</section>
+
+<section class="section-title">
+  <h2>Objectifs</h2>
+  <span>Ce que le projet démontre</span>
+</section>
+
+<section class="grid cols-3">
+  <article class="card reveal">
+    <div class="model-ico" style="margin-bottom:12px;">{{ icon("eeg", 20) }}</div>
+    <h3 style="margin:0 0 6px;font-size:14px;">Exploiter le signal EEG</h3>
+    <p class="muted" style="margin:0;font-size:12.5px;">
+      Lire les fichiers multi-feuilles issus de l'acquisition : signal brut, puissances
+      par bande, indicateurs Attention/Méditation et métadonnées.
+    </p>
+  </article>
+  <article class="card reveal delay-1">
+    <div class="model-ico" style="margin-bottom:12px;">{{ icon("spark", 20) }}</div>
+    <h3 style="margin:0 0 6px;font-size:14px;">Construire des caractéristiques</h3>
+    <p class="muted" style="margin:0;font-size:12.5px;">
+      Dériver 62 descripteurs spectraux et cognitifs interprétables, sans fuite de données
+      entre les sujets d'entraînement et de test.
+    </p>
+  </article>
+  <article class="card reveal delay-2">
+    <div class="model-ico" style="margin-bottom:12px;">{{ icon("results", 20) }}</div>
+    <h3 style="margin:0 0 6px;font-size:14px;">Évaluer honnêtement</h3>
+    <p class="muted" style="margin:0;font-size:12.5px;">
+      Comparer plusieurs modèles en Leave-One-Subject-Out, avec balanced accuracy,
+      F1 macro, MCC et matrices de confusion.
+    </p>
+  </article>
+</section>
+
+<section class="section-title">
+  <h2>Architecture technique</h2>
+  <span>Du capteur au navigateur</span>
+</section>
+
+<section class="card reveal">
+  <div class="pipeline">
+    <div class="pipe-node"><span>1</span><strong>Casque BrainLink Pro</strong><em>Capteur EEG · Bluetooth</em></div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-node"><span>2</span><strong>MATLAB</strong><em>Acquisition et export .xlsx</em></div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-node"><span>3</span><strong>Python</strong><em>Features, entraînement, LOSO</em></div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-node"><span>4</span><strong>Flask</strong><em>API JSON et rendu des pages</em></div>
+    <div class="pipe-arrow"></div>
+    <div class="pipe-node"><span>5</span><strong>Dashboard</strong><em>Plotly · HTML · CSS</em></div>
+  </div>
+</section>
+
+<section class="grid cols-2 section">
+  <article class="card reveal">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Chaîne Python</span>
+        <h2>Fichiers et responsabilités</h2>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Fichier</th><th>Rôle</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">src/config.py</td><td>Chemins, bandes, paramètres STFT</td></tr>
+          <tr><td class="mono">src/data_loader.py</td><td>Lecture Excel, extraction des 62 features</td></tr>
+          <tr><td class="mono">src/preprocess.py</td><td>Découpage LOSO, métriques</td></tr>
+          <tr><td class="mono">src/classic_models.py</td><td>Modèles et évaluation LOSO</td></tr>
+          <tr><td class="mono">src/stft_features.py</td><td>Spectrogramme Log-STFT</td></tr>
+          <tr><td class="mono">src/train.py</td><td>Entraînement, rapport, figures</td></tr>
+          <tr><td class="mono">src/save_all_models.py</td><td>Sauvegarde des modèles déployés</td></tr>
+          <tr><td class="mono">eeg_models/*.py</td><td>Un fichier par modèle (code pédagogique)</td></tr>
+          <tr><td class="mono">webapp/</td><td>Serveur Flask, API et dashboard</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Technologies</span>
+        <h2>Bibliothèques utilisées</h2>
+      </div>
+    </div>
+    <div class="pill-list">
+      <span class="badge">NumPy</span><span class="badge">Pandas</span><span class="badge">SciPy</span>
+      <span class="badge">scikit-learn</span><span class="badge">XGBoost</span><span class="badge">Matplotlib</span>
+      <span class="badge">openpyxl</span><span class="badge">joblib</span><span class="badge">Flask</span>
+      <span class="badge">Plotly</span><span class="badge">PyTorch (extensions CNN)</span>
+    </div>
+    <div class="alert info mt-2">
+      L'interface native Tkinter (<code class="inline">python -m src.gui</code>) reste disponible en parallèle du dashboard web.
+    </div>
+    <h3 style="font-size:13px;margin:18px 0 6px;">Lancement du site</h3>
+    <pre class="codeblock">cd "C:\Users\USER\Documents\Projet par défaut\Projet_Etudiant_Classification_EEG_Methode_Simple"
+python -m webapp.app</pre>
+    <p class="muted" style="font-size:12px;margin:6px 0 0;">Puis ouvrir <code class="inline">http://127.0.0.1:5000</code>.</p>
+  </article>
+</section>
+
+<section class="section-title">
+  <h2>Méthode scientifique</h2>
+  <span>Rigueur et limites</span>
+</section>
+
+<section class="grid cols-2">
+  <article class="card reveal">
+    <div class="steps">
+      <div class="step"><div class="num">1</div><div><h4>Segmentation</h4><p>3 essais de 10 secondes par participant et par classe, soit 6 essais par sujet.</p></div></div>
+      <div class="step"><div class="num">2</div><div><h4>Extraction</h4><p>Statistiques des 8 bandes, ratios alpha/beta/theta, indices Attention et Méditation.</p></div></div>
+      <div class="step"><div class="num">3</div><div><h4>Normalisation</h4><p>StandardScaler ajusté sur le pli d'entraînement uniquement.</p></div></div>
+      <div class="step"><div class="num">4</div><div><h4>Validation</h4><p>Un sujet complet est exclu à chaque pli : aucune fuite inter-essais.</p></div></div>
+      <div class="step"><div class="num">5</div><div><h4>Métriques</h4><p>Balanced accuracy comme critère principal, complétée par F1, MCC, sensibilité et spécificité.</p></div></div>
+    </div>
+  </article>
+
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Honnêteté</span>
+        <h2>Ce que le projet ne prétend pas</h2>
+      </div>
+    </div>
+    <div class="alert">
+      Les performances obtenues (balanced accuracy proche de 0,69) restent modérées :
+      la classification inter-sujets de deux états mentaux à partir d'un casque grand public
+      est un problème difficile.
+    </div>
+    <p class="muted" style="font-size:12.5px;">
+      Ce dashboard n'est pas un dispositif médical et ne pose aucun diagnostic.
+      Les scores Attention/Méditation sont ceux fournis par le firmware du casque,
+      pas des mesures cliniques validées.
+    </p>
+    <p class="muted" style="font-size:12.5px;">
+      Les CNN 1D et 2D sont implémentés dans le dépôt mais n'ont pas été entraînés
+      localement ; aucune métrique ne leur est attribuée.
+    </p>
+    <div class="flex wrap">
+      <a class="btn small ghost" href="/modeles">{{ icon("models", 14) }} Voir les modèles</a>
+      <a class="btn small ghost" href="/resultats">{{ icon("results", 14) }} Voir les résultats</a>
+    </div>
+  </article>
+</section>
+{% endblock %}

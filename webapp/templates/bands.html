@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Activité cérébrale{% endblock %}
+{% block page_title %}Activité cérébrale{% endblock %}
+{% block page_subtitle %}Puissances spectrales des 8 bandes de fréquences BrainLink Pro{% endblock %}
+
+{% block topbar_actions %}
+<a class="btn small ghost" href="/surveillance">{{ icon("eeg", 15) }} Signal brut</a>
+{% endblock %}
+
+{% block content %}
+<article class="card tight reveal">
+  <div class="toolbar">
+    <div class="field">
+      <label for="selParticipant">Participant</label>
+      <select id="selParticipant" class="select">
+        {% for p in participants %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="selClasse">Classe enregistrée</label>
+      <select id="selClasse" class="select">
+        <option value="Repos_calme">Repos calme</option>
+        <option value="Concentration">Concentration</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="selEssai">Essai (chronogramme)</label>
+      <select id="selEssai" class="select">
+        <option value="1">Essai 1</option><option value="2">Essai 2</option><option value="3">Essai 3</option>
+      </select>
+    </div>
+    <span class="loading" id="loadState"></span>
+  </div>
+</article>
+
+<section class="grid main-2 section">
+  <article class="card reveal">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Puissance relative</span>
+        <h2>Répartition spectrale par essai</h2>
+        <p>Part de chaque bande dans la puissance totale de l'essai (%).</p>
+      </div>
+    </div>
+    <div id="chartBands" class="chart lg"></div>
+  </article>
+
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Référentiel</span>
+        <h2>Bandes de fréquences</h2>
+        <p>Découpage fourni par le casque BrainLink Pro.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Bande</th><th>Plage approximative</th><th>Rôle cognitif</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Delta</strong></td><td class="mono">0,5 – 4 Hz</td><td class="muted">Sommeil profond, relaxation</td></tr>
+          <tr><td><strong>Theta</strong></td><td class="mono">4 – 8 Hz</td><td class="muted">Somnolence, mémoire</td></tr>
+          <tr><td><strong>Low Alpha</strong></td><td class="mono">8 – 10 Hz</td><td class="muted">Repos éveillé</td></tr>
+          <tr><td><strong>High Alpha</strong></td><td class="mono">10 – 13 Hz</td><td class="muted">Relaxation, attention calme</td></tr>
+          <tr><td><strong>Low Beta</strong></td><td class="mono">13 – 17 Hz</td><td class="muted">Attention active</td></tr>
+          <tr><td><strong>High Beta</strong></td><td class="mono">17 – 30 Hz</td><td class="muted">Concentration intense</td></tr>
+          <tr><td><strong>Low Gamma</strong></td><td class="mono">30 – 50 Hz</td><td class="muted">Intégration cognitive</td></tr>
+          <tr><td><strong>Mid Gamma</strong></td><td class="mono">50 – 100 Hz</td><td class="muted">Traitement de haut niveau</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="alert info mt-2">Les plages exactes sont celles définies par le firmware du casque ; elles servent ici de repère d'interprétation.</div>
+  </article>
+</section>
+
+<section class="card section reveal">
+  <div class="card-head">
+    <div>
+      <span class="eyebrow">Chronogramme</span>
+      <h2>Évolution temporelle des bandes</h2>
+      <p>Chaque paquet de puissance émis par le casque au cours de l'essai sélectionné.</p>
+    </div>
+    <span class="badge muted spacer" id="nPackets">—</span>
+  </div>
+  <div id="chartTimeline" class="chart lg"></div>
+</section>
+
+<section class="card flush section reveal">
+  <div class="card-head" style="padding:18px 22px 0;">
+    <div>
+      <span class="eyebrow">Valeurs moyennes</span>
+      <h2>Puissance moyenne par bande et par essai</h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data" id="tableBands">
+      <thead><tr><th>Essai</th><th class="num">Delta</th><th class="num">Theta</th><th class="num">Low Alpha</th><th class="num">High Alpha</th><th class="num">Low Beta</th><th class="num">High Beta</th><th class="num">Low Gamma</th><th class="num">Mid Gamma</th></tr></thead>
+      <tbody><tr><td colspan="9" class="muted">Chargement…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const selP = el("selParticipant"), selC = el("selClasse"), selE = el("selEssai");
+  const pretty = { Delta: "Delta", Theta: "Theta", LowAlpha: "Low Alpha", HighAlpha: "High Alpha", LowBeta: "Low Beta", HighBeta: "High Beta", LowGamma: "Low Gamma", MidGamma: "Mid Gamma" };
+
+  async function load() {
+    setLoading("loadState", true);
+    try {
+      const base = new URLSearchParams({ participant: selP.value, classe: selC.value });
+      const [bands, timeline] = await Promise.all([
+        api("/api/bands?" + base),
+        api("/api/bands-timeline?" + base + "&essai=" + selE.value),
+      ]);
+      if (!bands.ok) throw new Error(bands.error || "Bandes indisponibles");
+
+      const labels = bands.bands.map(b => pretty[b] || b);
+      const traces = bands.trials.map((t, i) => ({
+        type: "bar",
+        name: "Essai " + t.essai,
+        x: labels,
+        y: t.relative,
+        marker: { color: ["rgba(114,214,160,.88)", "rgba(8,122,80,.9)", "rgba(42,90,67,.95)"][i % 3] },
+        hovertemplate: "%{x} : %{y:.2f} %<extra>Essai " + t.essai + "</extra>",
+      }));
+      Plotly.newPlot("chartBands", traces, baseLayout({
+        barmode: "group",
+        yaxis: { title: { text: "Puissance relative (%)", font: { size: 11 } }, gridcolor: "rgba(18,61,43,.55)", color: "#899b90" },
+        xaxis: { gridcolor: "rgba(0,0,0,0)", color: "#b6c6bc" },
+      }), EEG.plotlyConfig);
+
+      // table
+      const tbody = el("tableBands").querySelector("tbody");
+      tbody.innerHTML = bands.trials.map(t => {
+        const cells = t.mean.map((v, i) => `<td class="num">${(t.relative[i]).toFixed(2)} %</td>`).join("");
+        return `<tr><td><strong>Essai ${t.essai}</strong></td>${cells}</tr>`;
+      }).join("");
+
+      if (timeline.ok) {
+        el("nPackets").textContent = timeline.n + " paquets";
+        Plotly.newPlot("chartTimeline", [{
+          type: "heatmap",
+          x: Array.from({ length: timeline.n }, (_, i) => i + 1),
+          y: timeline.bands.map(b => pretty[b] || b),
+          z: timeline.z,
+          colorscale: EEG.colorscale,
+          hovertemplate: "Paquet %{x}<br>%{y} : %{z:.0f}<extra></extra>",
+          colorbar: { title: { text: "Puissance", side: "right", font: { size: 10 } }, thickness: 10, outlinewidth: 0, tickfont: { color: "#899b90", size: 10 } },
+        }], baseLayout({
+          margin: { l: 84, r: 12, t: 10, b: 38 },
+          xaxis: { title: { text: "Paquet de puissance", font: { size: 11 } }, gridcolor: "rgba(0,0,0,0)", color: "#899b90" },
+          yaxis: { gridcolor: "rgba(0,0,0,0)", color: "#c9dccf" },
+        }), EEG.plotlyConfig);
+      }
+    } catch (e) {
+      console.error(e);
+      toast(e.message, "warn");
+    } finally {
+      setLoading("loadState", false);
+    }
+  }
+
+  [selP, selC, selE].forEach(s => s.addEventListener("change", load));
+  load();
+});
+</script>
+{% endblock %}

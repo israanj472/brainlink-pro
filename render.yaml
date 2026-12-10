@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: brainlink-pro
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: BRAINLINK_REMOTE
+        value: "1"

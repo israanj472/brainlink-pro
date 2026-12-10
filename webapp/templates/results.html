@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, badge %}
+{% block title %}Résultats & prédictions{% endblock %}
+{% block page_title %}Résultats & prédictions{% endblock %}
+{% block page_subtitle %}Évaluation des modèles et inférence sur des fichiers EEG réels{% endblock %}
+
+{% block topbar_actions %}
+<a class="btn small ghost" href="/modeles">{{ icon("models", 15) }} Fiches modèles</a>
+{% endblock %}
+
+{% block content %}
+<section class="grid main-2 section">
+  <article class="card reveal">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Inférence</span>
+        <h2>Tester un enregistrement</h2>
+        <p>Choisissez un participant du dataset ou importez un fichier Excel BrainLink Pro.</p>
+      </div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="field">
+        <label for="selModel">Modèle</label>
+        <select id="selModel" class="select">
+          {% for m in models_available %}
+          <option value="{{ m.file }}" {{ 'selected' if m.file == 'best_model' }}>{{ m.name }}{% if m.balanced_accuracy %} · BA {{ "%.3f"|format(m.balanced_accuracy) }}{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="selParticipant">Participant (dataset)</label>
+        <select id="selParticipant" class="select">
+          {% for p in participants %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="selClasse">Classe enregistrée</label>
+        <select id="selClasse" class="select">
+          <option value="Repos_calme">Repos calme</option>
+          <option value="Concentration">Concentration</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Fichier externe (.xlsx)</label>
+        <input type="file" id="fileInput" class="input" accept=".xlsx">
+      </div>
+    </div>
+
+    <div class="flex wrap mt-2">
+      <button class="btn" id="btnPredict">{{ icon("play", 15) }} Lancer la prédiction</button>
+      <button class="btn ghost" id="btnUpload">{{ icon("upload", 15) }} Prédire le fichier importé</button>
+      <span class="loading" id="predState"></span>
+    </div>
+
+    <div class="alert info mt-2">
+      La prédiction finale est le vote majoritaire des 3 essais du fichier.
+      La « classe réelle » n'est affichée que pour les fichiers du dataset, à titre de vérification.
+    </div>
+  </article>
+
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Résultat</span>
+        <h2>État prédit</h2>
+        <p id="predSubtitle">Aucune prédiction lancée.</p>
+      </div>
+    </div>
+    <div id="predEmpty" class="pred-empty">
+      {{ icon("brain", 34) }}
+      <p>Sélectionnez un participant puis lancez la prédiction.</p>
+    </div>
+    <div id="predResult" class="hidden">
+      <div class="prediction">
+        <div class="ico" id="predIco">{{ icon("brain", 24) }}</div>
+        <div style="min-width:0;">
+          <div class="big" id="predLabel">—</div>
+          <div class="muted" id="predConfidence" style="font-size:12px;">—</div>
+        </div>
+      </div>
+      <div class="grid cols-2 mt-2">
+        <div class="metric"><b id="predVote0">—</b><span>Votes repos</span></div>
+        <div class="metric"><b id="predVote1">—</b><span>Votes concentration</span></div>
+      </div>
+      <div class="table-wrap mt-2">
+        <table class="data">
+          <thead><tr><th>Essai</th><th>Prédiction</th><th class="num">Probabilité</th></tr></thead>
+          <tbody id="predTrials"></tbody>
+        </table>
+      </div>
+      <div class="alert info mt-2" id="predTruth"></div>
+    </div>
+  </article>
+</section>
+
+<section class="section-title">
+  <h2>Performances LOSO</h2>
+  <span>Métriques globales sur {{ summary.get("n_samples", 558) }} essais et {{ summary.get("n_subjects", 93) }} sujets</span>
+</section>
+
+<section class="grid main-2">
+  <article class="card flush reveal">
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Modèle</th><th class="num">BA</th><th class="num">Accuracy</th><th class="num">Précision</th>
+            <th class="num">Rappel</th><th class="num">F1 macro</th><th class="num">MCC</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in models if m.trained %}
+          {% set s = m.metrics %}
+          <tr>
+            <td>
+              <strong>{{ m.label }}</strong>
+              {% if m.key == best_model %}<span class="badge mint" style="margin-left:6px;">Meilleur</span>{% endif %}
+            </td>
+            <td class="num {{ 'best' if m.key == best_model }}">{{ "%.3f"|format(s.get("balanced_accuracy") or 0) }}</td>
+            <td class="num">{{ "%.3f"|format(s.get("accuracy") or 0) }}</td>
+            <td class="num">{{ "%.3f"|format(s.get("precision_macro") or 0) }}</td>
+            <td class="num">{{ "%.3f"|format(s.get("recall_macro") or 0) }}</td>
+            <td class="num">{{ "%.3f"|format(s.get("f1_macro") or 0) }}</td>
+            <td class="num">{{ "%.3f"|format(s.get("mcc") or 0) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Matrice de confusion</span>
+        <h2 id="cmTitle">{{ best_model or "—" }}</h2>
+        <p>Lignes : classe réelle · Colonnes : classe prédite.</p>
+      </div>
+    </div>
+    <div id="chartConfusion" class="chart sm"></div>
+  </article>
+</section>
+
+<section class="section-title">
+  <h2>Figures générées</h2>
+  <span>Sorties réelles de l'évaluation</span>
+</section>
+
+<section class="grid cols-3">
+  <article class="card flush reveal">
+    <img src="/results/comparaison_modeles.png" alt="Comparaison des modèles" style="width:100%;display:block;border-radius:20px 20px 0 0;">
+    <div style="padding:14px 18px;"><strong style="font-size:13px;">Comparaison des modèles</strong><div class="muted" style="font-size:11.5px;">Balanced accuracy LOSO</div></div>
+  </article>
+  <article class="card flush reveal delay-1">
+    <img src="/results/confusion_best.png" alt="Matrice de confusion du meilleur modèle" style="width:100%;display:block;border-radius:20px 20px 0 0;">
+    <div style="padding:14px 18px;"><strong style="font-size:13px;">Confusion du meilleur modèle</strong><div class="muted" style="font-size:11.5px;">{{ best_model or "—" }}</div></div>
+  </article>
+  <article class="card flush reveal delay-2">
+    <img src="/results/bacc_par_participant.png" alt="Balanced accuracy par participant" style="width:100%;display:block;border-radius:20px 20px 0 0;">
+    <div style="padding:14px 18px;"><strong style="font-size:13px;">Performance par participant</strong><div class="muted" style="font-size:11.5px;">Variabilité inter-sujets</div></div>
+  </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SUMMARY = {{ summary|tojson }};
+const BEST = {{ (best_model or "")|tojson }};
+
+document.addEventListener("DOMContentLoaded", () => {
+  const selModel = el("selModel"), selP = el("selParticipant"), selC = el("selClasse");
+
+  // Pré-sélection via ?model=
+  const urlModel = new URLSearchParams(location.search).get("model");
+  if (urlModel && [...selModel.options].some(o => o.value === urlModel)) selModel.value = urlModel;
+
+  function renderPrediction(r) {
+    if (!r.ok) { toast(r.error || "Prédiction impossible", "warn"); return; }
+    el("predEmpty").classList.add("hidden");
+    el("predResult").classList.remove("hidden");
+
+    const isConc = r.prediction === 1;
+    el("predLabel").textContent = r.label;
+    el("predIco").style.color = isConc ? "#9ce9bf" : "#72d6a0";
+    el("predIco").style.background = isConc ? "rgba(8,122,80,.32)" : "rgba(114,214,160,.12)";
+
+    const p = r.proba_mean ? r.proba_mean[String(r.prediction)] : null;
+    el("predConfidence").textContent = p != null
+      ? `Probabilité moyenne : ${(p * 100).toFixed(1)} % · modèle ${r.model_name}`
+      : `Modèle ${r.model_name} (probabilités non calibrées)`;
+    el("predVote0").textContent = (r.votes && (r.votes["0"] ?? r.votes[0])) ?? 0;
+    el("predVote1").textContent = (r.votes && (r.votes["1"] ?? r.votes[1])) ?? 0;
+
+    el("predTrials").innerHTML = (r.trials || []).map(t =>
+      `<tr><td>Essai ${t.essai}</td><td>${t.label}</td><td class="num">${t.proba != null ? (t.proba * 100).toFixed(1) + " %" : "—"}</td></tr>`
+    ).join("");
+
+    el("predSubtitle").textContent = `${r.file || "fichier"} · ${r.n_trials} essais analysés`;
+
+    if (r.classe_reelle) {
+      const truth = r.classe_reelle === "Repos_calme" ? "Repos calme" : "Concentration";
+      const ok = truth === r.label;
+      el("predTruth").className = "alert " + (ok ? "info" : "");
+      el("predTruth").innerHTML = `Classe réelle du fichier : <strong>${truth}</strong> — ${ok ? "prédiction correcte ✓" : "erreur de prédiction ✗"}`;
+    } else {
+      el("predTruth").className = "alert info";
+      el("predTruth").textContent = "Fichier externe : aucune classe réelle connue, la prédiction n'est pas vérifiable automatiquement.";
+    }
+  }
+
+  async function predictParticipant() {
+    setLoading("predState", true);
+    try {
+      const r = await api("/api/predict-participant?" + new URLSearchParams({
+        participant: selP.value, classe: selC.value, model: selModel.value,
+      }));
+      renderPrediction(r);
+    } catch (e) {
+      console.error(e); toast(e.message, "warn");
+    } finally { setLoading("predState", false); }
+  }
+
+  async function predictFile() {
+    const f = el("fileInput").files[0];
+    if (!f) { toast("Choisissez d'abord un fichier .xlsx", "warn"); return; }
+    setLoading("predState", true);
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("model", selModel.value);
+      const r = await api("/api/predict-file", { method: "POST", body: fd });
+      renderPrediction(r);
+    } catch (e) {
+      console.error(e); toast(e.message, "warn");
+    } finally { setLoading("predState", false); }
+  }
+
+  el("btnPredict").addEventListener("click", predictParticipant);
+  el("btnUpload").addEventListener("click", predictFile);
+
+  // Matrice de confusion du modèle sélectionné
+  function drawConfusion(key) {
+    const s = SUMMARY[key];
+    el("cmTitle").textContent = key || "—";
+    if (!s || !s.confusion_matrix) return;
+    const cm = s.confusion_matrix;
+    Plotly.newPlot("chartConfusion", [{
+      type: "heatmap",
+      z: cm,
+      x: ["Repos prédit", "Concentration prédite"],
+      y: ["Repos réel", "Concentration réelle"],
+      colorscale: [[0, "#0b1510"], [0.4, "#123d2b"], [0.75, "#087a50"], [1, "#72d6a0"]],
+      text: cm.map(row => row.map(String)),
+      texttemplate: "%{text}",
+      textfont: { color: "#e8f0eb", size: 15 },
+      hovertemplate: "%{y} → %{x}<br>%{z} essais<extra></extra>",
+      showscale: false,
+      xgap: 4, ygap: 4,
+    }], baseLayout({
+      margin: { l: 110, r: 12, t: 10, b: 42 },
+      xaxis: { gridcolor: "rgba(0,0,0,0)", color: "#b6c6bc" },
+      yaxis: { gridcolor: "rgba(0,0,0,0)", color: "#b6c6bc", autorange: "reversed" },
+    }), EEG.plotlyConfig);
+  }
+  drawConfusion(BEST || Object.keys(SUMMARY).find(k => SUMMARY[k] && SUMMARY[k].confusion_matrix));
+  selModel.addEventListener("change", () => {
+    const key = selModel.value === "best_model" ? BEST : selModel.value;
+    drawConfusion(key);
+  });
+});
+</script>
+{% endblock %}

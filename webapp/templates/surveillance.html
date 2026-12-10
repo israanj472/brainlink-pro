@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Surveillance EEG{% endblock %}
+{% block page_title %}Surveillance EEG{% endblock %}
+{% block page_subtitle %}Signal brut et représentation temps-fréquence Log-STFT{% endblock %}
+
+{% block topbar_actions %}
+<a class="btn small ghost" href="/bandes">{{ icon("bands", 15) }} Bandes de puissance</a>
+{% endblock %}
+
+{% block content %}
+<article class="card tight reveal">
+  <div class="toolbar">
+    <div class="field">
+      <label for="selParticipant">Participant</label>
+      <select id="selParticipant" class="select">
+        {% for p in participants %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="selClasse">Classe enregistrée</label>
+      <select id="selClasse" class="select">
+        <option value="Repos_calme">Repos calme</option>
+        <option value="Concentration">Concentration</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="selEssai">Essai</label>
+      <select id="selEssai" class="select">
+        <option value="1">Essai 1</option>
+        <option value="2">Essai 2</option>
+        <option value="3">Essai 3</option>
+      </select>
+    </div>
+    <button class="btn" id="btnLoad">{{ icon("refresh", 15) }} Actualiser</button>
+    <span class="badge muted nowrap" id="fileBadge">{{ participants[0] if participants else "—" }}</span>
+    <span class="loading" id="loadState"></span>
+  </div>
+</article>
+
+<section class="grid cols-4 section">
+  <article class="kpi"><div class="kpi-label">Fréquence d'échantillonnage</div><div class="kpi-value" id="kpiFs">512 <small>Hz</small></div><div class="kpi-foot">Signal BrainLink Pro</div></article>
+  <article class="kpi"><div class="kpi-label">Échantillons</div><div class="kpi-value" id="kpiN">—</div><div class="kpi-foot">Par essai analysé</div></article>
+  <article class="kpi"><div class="kpi-label">Amplitude moyenne</div><div class="kpi-value" id="kpiMean">—</div><div class="kpi-foot">Valeur brute du capteur</div></article>
+  <article class="kpi"><div class="kpi-label">Écart-type</div><div class="kpi-value" id="kpiStd">—</div><div class="kpi-foot">Variabilité du signal</div></article>
+</section>
+
+<section class="card section reveal">
+  <div class="card-head">
+    <div>
+      <span class="eyebrow">Domaine temporel</span>
+      <h2>Signal EEG brut</h2>
+      <p>Échantillonnage à 512 Hz, environ 15 secondes par essai.</p>
+    </div>
+    <span class="badge muted spacer" id="statsBadge">—</span>
+  </div>
+  <div id="chartSignal" class="chart lg"></div>
+</section>
+
+<section class="grid main-2 section">
+  <article class="card reveal">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Domaine temps-fréquence</span>
+        <h2>Spectrogramme Log-STFT</h2>
+        <p>Fenêtre de Hann · 256 points · 50 % de recouvrement · 0–60 Hz.</p>
+      </div>
+    </div>
+    <div id="chartSpec" class="chart lg"></div>
+  </article>
+
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Lecture</span>
+        <h2>Interprétation du spectrogramme</h2>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><div><h4>Bande Delta / Theta</h4><p>Basses fréquences (0–8 Hz), associées à la relaxation profonde et à la somnolence.</p></div></div>
+      <div class="step"><div class="num">2</div><div><h4>Bandes Alpha</h4><p>8–13 Hz, marqueurs classiques du repos calme et de la relaxation éveillée.</p></div></div>
+      <div class="step"><div class="num">3</div><div><h4>Bandes Beta / Gamma</h4><p>Au-delà de 13 Hz, activité liée à la concentration et au traitement cognitif.</p></div></div>
+      <div class="step"><div class="num">4</div><div><h4>Échelle logarithmique</h4><p>Le logarithme compresse la dynamique et rend visibles les structures fines du spectre.</p></div></div>
+    </div>
+    <div class="alert info mt-2">
+      Le spectrogramme est calculé directement à partir du signal brut réel de l'essai sélectionné.
+    </div>
+  </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const selP = el("selParticipant"), selC = el("selClasse"), selE = el("selEssai");
+
+  function params() {
+    return new URLSearchParams({ participant: selP.value, classe: selC.value, essai: selE.value });
+  }
+
+  async function load() {
+    setLoading("loadState", true);
+    el("fileBadge").textContent = `${selP.value}_${selC.value}.xlsx · essai ${selE.value}`;
+    const p = params();
+    try {
+      const [sig, spec] = await Promise.all([
+        api("/api/signal?" + p),
+        api("/api/spectrogram?" + p),
+      ]);
+      if (!sig.ok) throw new Error(sig.error || "Signal indisponible");
+      el("kpiFs").innerHTML = sig.fs + " <small>Hz</small>";
+      el("kpiN").textContent = sig.n_samples.toLocaleString("fr-FR");
+      el("kpiMean").textContent = fmt(sig.stats.mean, 1);
+      el("kpiStd").textContent = fmt(sig.stats.std, 1);
+      el("statsBadge").textContent = `min ${fmt(sig.stats.min, 1)} · max ${fmt(sig.stats.max, 1)} · RMS ${fmt(sig.stats.rms, 1)}`;
+
+      Plotly.newPlot("chartSignal", [{
+        type: "scattergl",
+        mode: "lines",
+        x: sig.time,
+        y: sig.signal,
+        line: { color: "#72d6a0", width: 1.4 },
+        fill: "tozeroy",
+        fillcolor: "rgba(8,122,80,.10)",
+        hovertemplate: "t = %{x:.2f} s<br>EEG = %{y:.1f}<extra></extra>",
+      }], baseLayout({
+        margin: { l: 58, r: 18, t: 10, b: 40 },
+        xaxis: { title: { text: "Temps (s)", font: { size: 11 } }, gridcolor: "rgba(18,61,43,.55)", color: "#899b90" },
+        yaxis: { title: { text: "Amplitude EEG", font: { size: 11 } }, gridcolor: "rgba(18,61,43,.55)", color: "#899b90" },
+        showlegend: false,
+      }), EEG.plotlyConfig);
+
+      if (spec.ok) {
+        Plotly.newPlot("chartSpec", [{
+          type: "heatmap",
+          x: spec.times,
+          y: spec.freqs,
+          z: spec.z,
+          colorscale: EEG.colorscale,
+          hovertemplate: "t = %{x:.2f} s<br>f = %{y:.1f} Hz<br>log|STFT| = %{z:.2f}<extra></extra>",
+          colorbar: { title: { text: "log |STFT|", side: "right", font: { size: 10 } }, thickness: 10, outlinewidth: 0, tickfont: { color: "#899b90", size: 10 } },
+        }], baseLayout({
+          margin: { l: 56, r: 12, t: 10, b: 40 },
+          xaxis: { title: { text: "Temps (s)", font: { size: 11 } }, gridcolor: "rgba(0,0,0,0)", color: "#899b90" },
+          yaxis: { title: { text: "Fréquence (Hz)", font: { size: 11 } }, gridcolor: "rgba(0,0,0,0)", color: "#899b90" },
+        }), EEG.plotlyConfig);
+      }
+    } catch (e) {
+      console.error(e);
+      toast(e.message, "warn");
+    } finally {
+      setLoading("loadState", false);
+    }
+  }
+
+  ["change"].forEach(ev => {
+    selP.addEventListener(ev, load);
+    selC.addEventListener(ev, load);
+    selE.addEventListener(ev, load);
+  });
+  el("btnLoad").addEventListener("click", load);
+  load();
+});
+</script>
+{% endblock %}

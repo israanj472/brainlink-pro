@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, badge %}
+{% set bm = summary.get(best_model, {}) if best_model else {} %}
+
+{% block title %}Vue d'ensemble{% endblock %}
+{% block page_title %}Vue d'ensemble{% endblock %}
+{% block page_subtitle %}Plateforme d'analyse EEG et de classification par intelligence artificielle{% endblock %}
+
+{% block topbar_actions %}
+<a class="btn small ghost" href="/resultats">{{ icon("play", 15) }} Tester une prédiction</a>
+{% endblock %}
+
+{% block content %}
+<section class="hero reveal">
+  <span class="halo"></span>
+  <span class="eyebrow">Neurosciences · Machine Learning · BrainLink Pro</span>
+  <h2>Décoder l'activité cérébrale, distinguer le repos de la concentration.</h2>
+  <p>
+    Cette plateforme exploite les enregistrements réels du casque EEG BrainLink Pro :
+    signaux bruts, puissances spectrales, indices Attention/Méditation et modèles
+    d'apprentissage automatique évalués en validation Leave-One-Subject-Out.
+  </p>
+  <div class="hero-actions">
+    <a class="btn" href="/surveillance">{{ icon("eeg", 16) }} Explorer les signaux</a>
+    <a class="btn ghost" href="/modeles">{{ icon("models", 16) }} Voir les modèles d'IA</a>
+  </div>
+  <div class="flex wrap mt-2">
+    {{ badge(dataset_info.n_participants ~ " participants") }}
+    {{ badge(dataset_info.n_trials ~ " essais EEG") }}
+    {{ badge(dataset_info.n_bands ~ " bandes de fréquence") }}
+    {{ badge("Validation LOSO") }}
+  </div>
+</section>
+
+<section class="grid cols-4 section">
+  <article class="kpi reveal delay-1">
+    <div class="kpi-ico">{{ icon("brain", 18) }}</div>
+    <div class="kpi-label">Participants</div>
+    <div class="kpi-value">{{ dataset_info.n_participants }}</div>
+    <div class="kpi-foot">Cohorte complète du dataset BrainLink Pro</div>
+  </article>
+  <article class="kpi reveal delay-2">
+    <div class="kpi-ico">{{ icon("eeg", 18) }}</div>
+    <div class="kpi-label">Essais analysés</div>
+    <div class="kpi-value">{{ dataset_info.n_trials }} <small>essais</small></div>
+    <div class="kpi-foot">{{ dataset_info.fs }} Hz · 3 essais par classe et par sujet</div>
+  </article>
+  <article class="kpi reveal delay-3">
+    <div class="kpi-ico">{{ icon("bands", 18) }}</div>
+    <div class="kpi-label">Caractéristiques</div>
+    <div class="kpi-value">{{ summary.get("n_features", 62) }}</div>
+    <div class="kpi-foot">Puissances, ratios spectraux et indices cognitifs</div>
+  </article>
+  <article class="kpi reveal delay-4">
+    <div class="kpi-ico">{{ icon("spark", 18) }}</div>
+    <div class="kpi-label">Meilleure balanced accuracy</div>
+    <div class="kpi-value">{{ "%.1f"|format((bm.get("balanced_accuracy", 0)) * 100) }} <small>%</small></div>
+    <div class="kpi-foot">{{ best_model or "—" }} · validation LOSO ({{ summary.get("n_subjects", dataset_info.n_participants) }} sujets)</div>
+  </article>
+</section>
+
+<section class="grid main-2 section">
+  <article class="card reveal">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Performance</span>
+        <h2>Comparaison des modèles entraînés</h2>
+        <p>Balanced accuracy obtenue en Leave-One-Subject-Out sur les données réelles.</p>
+      </div>
+      <a class="btn small ghost spacer" href="/resultats">Détails</a>
+    </div>
+    <div id="chartModels" class="chart lg"></div>
+  </article>
+
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Cohorte</span>
+        <h2>Répartition des essais</h2>
+        <p>Équilibre entre les deux classes étudiées.</p>
+      </div>
+    </div>
+    <div id="chartClasses" class="chart sm"></div>
+    <div class="grid cols-2 mt-1">
+      <div class="metric"><b>{{ dataset_info.n_trials // 2 }}</b><span>Repos calme</span></div>
+      <div class="metric"><b>{{ dataset_info.n_trials // 2 }}</b><span>Concentration</span></div>
+    </div>
+  </article>
+</section>
+
+<section class="section-title">
+  <h2>Indicateurs cérébraux moyens</h2>
+  <span>Moyennes calculées sur l'ensemble des essais réels</span>
+</section>
+
+<section class="grid main-2">
+  <article class="card reveal">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Spectre</span>
+        <h2>Puissance relative par bande</h2>
+        <p>Comparaison Repos calme / Concentration sur les 8 bandes du casque.</p>
+      </div>
+    </div>
+    <div id="chartBands" class="chart lg"></div>
+  </article>
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Cognition</span>
+        <h2>Attention & Méditation</h2>
+        <p>Scores moyens délivrés par le casque, par classe.</p>
+      </div>
+    </div>
+    <div id="chartIndicators" class="chart lg"></div>
+  </article>
+</section>
+
+<section class="section-title">
+  <h2>Chaîne de traitement scientifique</h2>
+  <span>De l'acquisition MATLAB jusqu'au tableau de bord</span>
+</section>
+
+<section class="grid cols-4">
+  <article class="card reveal">
+    <div class="steps">
+      <div class="step"><div class="num">1</div><div><h4>Acquisition EEG</h4><p>Casque BrainLink Pro, scripts MATLAB, export Excel multi-feuilles.</p></div></div>
+    </div>
+  </article>
+  <article class="card reveal delay-1">
+    <div class="steps">
+      <div class="step"><div class="num">2</div><div><h4>Prétraitement Python</h4><p>Lecture des essais, nettoyage, extraction des 62 caractéristiques.</p></div></div>
+    </div>
+  </article>
+  <article class="card reveal delay-2">
+    <div class="steps">
+      <div class="step"><div class="num">3</div><div><h4>Modélisation</h4><p>7 modèles classiques, sélection MI et validation LOSO sans fuite.</p></div></div>
+    </div>
+  </article>
+  <article class="card reveal delay-3">
+    <div class="steps">
+      <div class="step"><div class="num">4</div><div><h4>Restitution</h4><p>Dashboard interactif, prédictions, métriques et visualisations.</p></div></div>
+    </div>
+  </article>
+</section>
+
+<section class="section-title">
+  <h2>Modèles déployés</h2>
+  <span>Classement par performance réelle</span>
+</section>
+
+<article class="card flush reveal">
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Modèle</th><th>Famille</th>
+          <th class="num">Balanced accuracy</th><th class="num">F1 macro</th><th class="num">MCC</th><th>État</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for key, s in summary.items() if s is mapping and s.get("balanced_accuracy") is not none %}
+        {% set meta = (models_meta or {}).get(key, {}) %}
+        <tr>
+          <td><strong>{{ key }}</strong>{% if key == best_model %} <span class="badge mint" style="margin-left:6px;">Meilleur</span>{% endif %}</td>
+          <td class="muted">{{ {"SVM_RBF": "SVM RBF", "RandomForest": "Forêt aléatoire", "KNN": "K plus proches voisins", "LogisticRegression": "Modèle linéaire", "MLP": "Réseau de neurones", "XGBoost": "Gradient boosting", "SVM_MI_top20": "SVM + sélection MI"}.get(key, "—") }}</td>
+          <td class="num {{ 'best' if key == best_model }}">{{ "%.3f"|format(s.get("balanced_accuracy", 0)) }}</td>
+          <td class="num">{{ "%.3f"|format(s.get("f1_macro", 0)) }}</td>
+          <td class="num">{{ "%.3f"|format(s.get("mcc", 0)) }}</td>
+          <td><span class="badge mint"><span class="dot-sm"></span>Entraîné</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    const [ov, gs] = await Promise.all([api("/api/overview"), api("/api/global-stats")]);
+    const results = ov.results || {};
+
+    // --- Modèles ---
+    const order = Object.entries(results)
+      .filter(([, v]) => v.balanced_accuracy != null)
+      .sort((a, b) => a[1].balanced_accuracy - b[1].balanced_accuracy);
+    const labels = order.map(([k]) => k);
+    const values = order.map(([, v]) => +(v.balanced_accuracy * 100).toFixed(2));
+    const colors = order.map(([k]) => (k === ov.best_model ? "#72d6a0" : "rgba(8,122,80,.75)"));
+
+    Plotly.newPlot("chartModels", [{
+      type: "bar",
+      orientation: "h",
+      x: values,
+      y: labels,
+      marker: { color: colors, line: { color: "rgba(114,214,160,.35)", width: 1 } },
+      text: values.map(v => v.toFixed(1) + " %"),
+      textposition: "outside",
+      textfont: { color: "#d4e2d9", size: 11 },
+      hovertemplate: "%{y}<br>Balanced accuracy : %{x:.2f} %<extra></extra>",
+    }], baseLayout({
+      margin: { l: 132, r: 52, t: 10, b: 34 },
+      xaxis: { range: [0, 100], gridcolor: "rgba(18,61,43,.55)", color: "#899b90", ticksuffix: " %" },
+      yaxis: { gridcolor: "rgba(0,0,0,0)", color: "#c9dccf" },
+      showlegend: false,
+    }), EEG.plotlyConfig);
+
+    // --- Répartition des classes ---
+    Plotly.newPlot("chartClasses", [{
+      type: "pie",
+      hole: 0.68,
+      labels: ["Repos calme", "Concentration"],
+      values: [Math.round(ov.dataset.n_trials / 2), Math.round(ov.dataset.n_trials / 2)],
+      marker: { colors: ["#123d2b", "#087a50"], line: { color: "#080b09", width: 3 } },
+      textinfo: "none",
+      hovertemplate: "%{label} : %{value} essais<extra></extra>",
+    }], baseLayout({
+      margin: { l: 10, r: 10, t: 10, b: 10 },
+      showlegend: true,
+      legend: { orientation: "h", y: -0.08, font: { color: "#b6c6bc" } },
+      annotations: [{
+        text: ov.dataset.n_trials + "<br><span style='font-size:10px;color:#899b90'>essais</span>",
+        showarrow: false,
+        font: { size: 22, color: "#e8f0eb" },
+      }],
+    }), EEG.plotlyConfig);
+
+    // --- Bandes ---
+    const classes = gs.classes || {};
+    const rep = classes.Repos_calme || {}, con = classes.Concentration || {};
+    const bands = Object.keys(rep.bands || {});
+    const toRel = (obj) => {
+      const vals = bands.map(b => (obj.bands?.[b] || 0));
+      const total = vals.reduce((a, b) => a + b, 0) || 1;
+      return vals.map(v => +(100 * v / total).toFixed(2));
+    };
+    Plotly.newPlot("chartBands", [
+      { type: "bar", name: "Repos calme", x: bands, y: toRel(rep), marker: { color: "rgba(114,214,160,.78)" }, hovertemplate: "%{x} : %{y:.2f} %<extra>Repos calme</extra>" },
+      { type: "bar", name: "Concentration", x: bands, y: toRel(con), marker: { color: "rgba(8,122,80,.92)" }, hovertemplate: "%{x} : %{y:.2f} %<extra>Concentration</extra>" },
+    ], baseLayout({
+      barmode: "group",
+      yaxis: { title: { text: "Puissance relative (%)", font: { size: 11 } }, gridcolor: "rgba(18,61,43,.55)", color: "#899b90" },
+      xaxis: { gridcolor: "rgba(0,0,0,0)", color: "#b6c6bc" },
+    }), EEG.plotlyConfig);
+
+    // --- Indicateurs ---
+    Plotly.newPlot("chartIndicators", [
+      { type: "bar", name: "Attention", x: ["Repos calme", "Concentration"], y: [rep.attention || 0, con.attention || 0], marker: { color: "rgba(114,214,160,.85)" }, text: [rep.attention, con.attention].map(v => v == null ? "—" : Number(v).toFixed(1)), textposition: "outside", textfont: { color: "#d4e2d9" } },
+      { type: "bar", name: "Méditation", x: ["Repos calme", "Concentration"], y: [rep.meditation || 0, con.meditation || 0], marker: { color: "rgba(8,122,80,.85)" }, text: [rep.meditation, con.meditation].map(v => v == null ? "—" : Number(v).toFixed(1)), textposition: "outside", textfont: { color: "#d4e2d9" } },
+    ], baseLayout({
+      barmode: "group",
+      yaxis: { range: [0, 105], title: { text: "Score moyen (0–100)", font: { size: 11 } }, gridcolor: "rgba(18,61,43,.55)", color: "#899b90" },
+      xaxis: { gridcolor: "rgba(0,0,0,0)", color: "#b6c6bc" },
+    }), EEG.plotlyConfig);
+
+  } catch (e) {
+    console.error(e);
+    toast("Impossible de charger les statistiques : " + e.message, "warn");
+  }
+});
+</script>
+{% endblock %}

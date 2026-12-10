@@ -1,0 +1,14 @@
+__pycache__
+**/__pycache__
+*.pyc
+*.pyo
+*.log
+.git
+.gitignore
+.venv
+venv
+deploy
+data/Test
+webapp_out.log
+webapp_err.log
+_probe.py

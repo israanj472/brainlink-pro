@@ -1,0 +1,15 @@
+# Versions utilisées pour l'entraînement et l'évaluation.
+# scikit-learn est épinglé : les modèles .joblib enregistrés avec 1.9.1 ne se
+# rechargent pas correctement avec 1.10+ (changement interne des arbres).
+numpy
+pandas
+scipy
+scikit-learn==1.9.1
+matplotlib
+openpyxl
+joblib
+xgboost
+flask
+bleak>=0.22
+# Optionnel : extensions CNN (déjà installé sur cette machine)
+# torch

@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon %}
+{% block title %}Casque en direct{% endblock %}
+{% block page_title %}Casque en direct{% endblock %}
+{% block page_subtitle %}Connexion Bluetooth du BrainLink Pro et inférence en temps réel{% endblock %}
+
+{% block topbar_actions %}
+<span class="badge muted nowrap" id="liveTopBadge"><span class="dot-sm"></span> Déconnecté</span>
+{% endblock %}
+
+{% block content %}
+<article class="card live-connect reveal">
+  <div class="live-connect-head">
+    <div class="live-connect-title">
+      <span class="live-dot" id="liveDot"></span>
+      <div>
+        <span class="eyebrow">Bluetooth Low Energy</span>
+        <h2 id="liveTitle">Connecter le casque BrainLink Pro</h2>
+        <p id="liveSubtitle">Allumez le casque, activez le Bluetooth de l'ordinateur, puis lancez un scan.</p>
+      </div>
+    </div>
+    <span class="badge muted nowrap" id="stateBadge">Déconnecté</span>
+  </div>
+
+  <div class="live-controls">
+    <div class="field live-device-field">
+      <label for="bleDevices">Appareil détecté</label>
+      <select id="bleDevices" class="select">
+        <option value="">— Scanner les appareils Bluetooth —</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="liveAddress">Adresse BLE (optionnel)</label>
+      <input id="liveAddress" class="input" type="text" autocomplete="off" placeholder="CC3616327DD4">
+    </div>
+    <div class="field">
+      <label for="liveModel">Modèle de prédiction</label>
+      <select id="liveModel" class="select">
+        {% for m in models_available %}
+        <option value="{{ m.file }}" {{ 'selected' if m.file == 'best_model' }}>
+          {{ m.name }}{% if m.file == 'best_model' %} (déployé){% endif %}{% if m.balanced_accuracy is not none %} · BA {{ "%.3f"|format(m.balanced_accuracy) }}{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="live-buttons">
+      <button class="btn ghost" id="btnScan">{{ icon("refresh", 15) }} Scanner</button>
+      <button class="btn primary" id="btnConnect">{{ icon("bluetooth", 16) }} Connecter</button>
+      <button class="btn ghost" id="btnDisconnect" disabled>Déconnecter</button>
+    </div>
+  </div>
+
+  <div class="alert info mt-2" id="liveHint">
+    Le casque ne peut être connecté qu'à une seule application à la fois.
+    Fermez MATLAB, l'application NeuroSky ou toute autre session avant de vous connecter ici.
+  </div>
+
+  {% if live_remote %}
+  <div class="alert warn mt-2">
+    <strong>Version en ligne :</strong> la connexion Bluetooth au casque n'est pas
+    disponible depuis Internet. Le mode temps réel fonctionne uniquement en lançant
+    le site sur l'ordinateur auquel le BrainLink Pro est appairé.
+  </div>
+  {% endif %}
+</article>
+
+<section class="grid cols-5 section">
+  <article class="kpi">
+    <div class="kpi-label">Attention</div>
+    <div class="kpi-value" id="liveAttention">—</div>
+    <div class="kpi-foot">Score du firmware · 0–100</div>
+  </article>
+  <article class="kpi">
+    <div class="kpi-label">Méditation</div>
+    <div class="kpi-value" id="liveMeditation">—</div>
+    <div class="kpi-foot">Score du firmware · 0–100</div>
+  </article>
+  <article class="kpi">
+    <div class="kpi-label">Qualité du signal</div>
+    <div class="kpi-value" id="liveQuality">—</div>
+    <div class="kpi-foot" id="liveQualityLabel">En attente du casque</div>
+  </article>
+  <article class="kpi">
+    <div class="kpi-label">Échantillons EEG</div>
+    <div class="kpi-value" id="liveSamples">0</div>
+    <div class="kpi-foot">Tampon glissant de 15 s</div>
+  </article>
+  <article class="kpi">
+    <div class="kpi-label">Paquets de bandes</div>
+    <div class="kpi-value" id="livePackets">0</div>
+    <div class="kpi-foot" id="liveBattery">Fenêtre de prédiction : 10 s</div>
+  </article>
+</section>
+
+<section class="grid main-2 section">
+  <article class="card reveal">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Flux temps réel</span>
+        <h2>Signal EEG brut</h2>
+        <p>Dernières secondes reçues depuis le casque, échantillonnage 512 Hz.</p>
+      </div>
+      <span class="badge muted spacer" id="rawBadge">512 Hz</span>
+    </div>
+    <div id="chartRaw" class="chart lg">
+      <div class="chart-empty">En attente du flux EEG…</div>
+    </div>
+  </article>
+
+  <article class="card reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Puissance spectrale</span>
+        <h2>Bandes en direct</h2>
+        <p>Puissances ThinkGear du dernier paquet reçu.</p>
+      </div>
+    </div>
+    <div id="chartBandsLive" class="chart lg">
+      <div class="chart-empty">En attente des bandes de puissance…</div>
+    </div>
+  </article>
+</section>
+
+<section class="grid main-2 section">
+  <article class="card reveal">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Indicateurs du casque</span>
+        <h2>Attention & méditation</h2>
+        <p>Scores calculés par le firmware, environ une valeur par seconde.</p>
+      </div>
+    </div>
+    <div id="chartIndicators" class="chart">
+      <div class="chart-empty">En attente des indicateurs…</div>
+    </div>
+  </article>
+
+  <article class="card live-prediction reveal delay-1">
+    <div class="card-head">
+      <div>
+        <span class="eyebrow">Inférence temps réel</span>
+        <h2>État mental estimé</h2>
+      </div>
+      <span class="badge muted spacer" id="predBadge">En attente</span>
+    </div>
+
+    <div class="prediction-body">
+      <div class="prediction-state" id="predLabel">Fenêtre en cours…</div>
+      <p class="prediction-meta" id="predMeta">
+        La prédiction démarre après 4 paquets de bandes, soit environ 4 secondes.
+      </p>
+
+      <div class="pred-meters">
+        <div class="pred-meter">
+          <div class="pred-meter-head"><span>Repos calme</span><b id="predRest">—</b></div>
+          <div class="meter"><i id="barRest" style="width:0%"></i></div>
+        </div>
+        <div class="pred-meter">
+          <div class="pred-meter-head"><span>Concentration</span><b id="predConc">—</b></div>
+          <div class="meter"><i id="barConc" style="width:0%"></i></div>
+        </div>
+      </div>
+
+      <div class="prediction-note">
+        Mêmes 62 caractéristiques que l'entraînement · fenêtre de 10 s ·
+        modèle sauvegardé localement.
+      </div>
+    </div>
+  </article>
+</section>
+
+<section class="card section reveal">
+  <div class="card-head">
+    <div>
+      <span class="eyebrow">Mode d'emploi</span>
+      <h2>Préparer la démonstration avec le casque</h2>
+      <p>Trois étapes suffisent pour passer des fichiers Excel au direct.</p>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step"><div class="num">1</div><div><h4>Allumer et libérer le casque</h4><p>Chargez le BrainLink Pro, allumez-le et fermez toute application déjà connectée (MATLAB, NeuroSky).</p></div></div>
+    <div class="step"><div class="num">2</div><div><h4>Scanner puis connecter</h4><p>Cliquez sur « Scanner », sélectionnez « BrainLink_Pro » dans la liste, puis « Connecter ».</p></div></div>
+    <div class="step"><div class="num">3</div><div><h4>Attendre une qualité excellente</h4><p>Placez le capteur frontal et restez immobile. Une qualité 0 indique un contact parfait.</p></div></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>window.LIVE_REMOTE = {{ 'true' if live_remote else 'false' }};</script>
+<script src="{{ url_for('static', filename='js/live.js') }}"></script>
+{% endblock %}

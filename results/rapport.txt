@@ -1,0 +1,20 @@
+RÉSULTATS - CLASSIFICATION EEG (Repos calme vs Concentration)
+============================================================
+Dataset: C:\Users\USER\Downloads\Dataset_BrainLinkPro (1)\Dataset_BrainLinkPro
+Echantillons: 558 | Features: 62 | Sujets: 93
+
+Comparaison des modèles (validation Leave-One-Subject-Out):
+Modèle                       BA      Acc       F1      MCC     Sens     Spec  Temps(s)
+--------------------------------------------------------------------------------------
+SVM_RBF                   0.670    0.670    0.668    0.344    0.746    0.595       6.9
+RandomForest              0.690    0.690    0.690    0.381    0.728    0.652     157.3
+KNN                       0.663    0.663    0.653    0.346    0.832    0.495       5.0
+LogisticRegression        0.667    0.667    0.666    0.336    0.724    0.609       9.1
+MLP                       0.647    0.647    0.647    0.294    0.649    0.645     350.7
+XGBoost                   0.681    0.681    0.681    0.363    0.713    0.649     156.3
+SVM_MI_top20              0.656    0.656    0.656    0.312    0.688    0.624      65.7
+
+Meilleur modèle: RandomForest
+Matrice de confusion globale (RandomForest) [lignes=vrai, colonnes=prédit] (Repos, Concentration):
+[[182  97]
+ [ 76 203]]
